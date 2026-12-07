@@ -5,15 +5,15 @@ PLATFORMS = ["fan", "select", "switch", "sensor"]
 SESSION_FILENAME = "broadlink_freshair_session.json"
 DEFAULT_SCAN_INTERVAL = 15  # seconds (query RTT ~140ms; fast sync for wall-panel changes)
 
-# Verified from live Broan Q-touch DC / BroadLink houseproxy capture:
-# legalValue fanSpeed = (2, 3, 4, 7, 8) mapped to raw vs_sd = (1, 2, 3, 4, 5)
-ORDERED_SPEEDS = [2, 3, 4, 7, 8]
+# Verified on physical Broan Q-touch DC wall panel + BroadLink houseproxy:
+# DuerOS keeps 2=低, 3=中, 4=高 for 3-speed compatibility and appends 7=中低, 8=中高!
+ORDERED_SPEEDS = [2, 7, 3, 8, 4]
 SPEED_LABELS = {
     2: "低",
-    3: "中低",
-    4: "中",
-    7: "中高",
-    8: "高",
+    7: "中低",
+    3: "中",
+    8: "中高",
+    4: "高",
 }
 
 # Verified from live BroadLink houseproxy capture:

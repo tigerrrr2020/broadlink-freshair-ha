@@ -148,7 +148,7 @@ https://github.com/tigerrrr2020/broadlink-freshair-ha
 
 1. **`SetModeRequest` 必须传 `"deviceType": "AIR_CONDITION"`**：即便设备类型为 `AIR_FRESHER`，博联 `houseproxy` 切模式仍要求传 `AIR_CONDITION`。
 2. **睡眠模式拼写是 `QUITE` 而非 `QUIET`**：厂商接口原样如此，切勿修改。
-3. **百朗 `Q-touch DC` 5 档风速值不是 1~5**：实测枚举为 `(2, 3, 4, 7, 8)`，分别对应 `低 / 中低 / 中 / 中高 / 高`。
+3. **百朗 `Q-touch DC` 5 档风速值不是递增的 1~5**：墙面物理面板实测真实顺序为 **`(2, 7, 3, 8, 4)`**，分别对应 `低(2) / 中低(7) / 中(3) / 中高(8) / 高(4)`（因为 DuerOS 协议保留了 `2/3/4` 作为传统低/中/高三档，后来把 `7/8` 分别补给中低/中高，按数字大小排会错位！）。
 4. **关机后 PM2.5 为 `unknown` 是正常硬件行为**：风机停转时内部激光传感器停测，博联接口不再返回 `pm25` 字段；开机几秒后自动恢复。
 5. **Apple 家庭子服务同名坑**：直接用 `FanEntity.preset_modes` 会让 iOS 家庭出现 5 个全叫「客厅新风」的开关；拆成 1 个纯净 `Fan` + 4 个独立中文 `Switch` 体验最好。
 6. **并发撞车报错 `TargetConnectivityUnstableError`**：已通过 `asyncio.Lock` 串行队列 + 幂等判断 + 自动重试根治。

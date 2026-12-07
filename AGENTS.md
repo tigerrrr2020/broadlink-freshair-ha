@@ -44,7 +44,7 @@
 
 ### Step 2：核对用户的风速与模式枚举（防型号差异）
 - 本仓库 `custom_components/broadlink_freshair/const.py` 默认适配百朗 `Q-touch DC`：
-  - 5 档风速：`ORDERED_SPEEDS = [2, 3, 4, 7, 8]`（低/中低/中/中高/高）
+  - 5 档风速：`ORDERED_SPEEDS = [2, 7, 3, 8, 4]`（低=`2` / 中低=`7` / 中=`3` / 中高=`8` / 高=`4`——注意非递增，勿按数字排序！）
   - 4 种模式：`FAN`（新风）、`SMART`（智能）、`QUITE`（睡眠）、`COOL`（凉风）
 - 如用户是其他品牌/型号新风，先用一次只读 `DiscoverAppliancesRequest` / `ReportStateRequest` 查看该设备的 `legalValue` 或实测小程序切换后的 `fanSpeed` / `mode` 值，再相应调整 `const.py` 和 `switch.py`。
 
