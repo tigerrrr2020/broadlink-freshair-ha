@@ -1,0 +1,38 @@
+{
+  "session": {
+    "url": "https://app-service-chn-XXXXXXXX.ibroadlink.com/appfront/v1/houseproxy/v1/dueros",
+    "headers": {
+      "loginsession": "REPLACE_WITH_CAPTURED_LOGINSESSION",
+      "userid": "REPLACE_WITH_CAPTURED_USERID",
+      "familyid": "REPLACE_WITH_CAPTURED_FAMILYID",
+      "licenseid": "REPLACE_WITH_CAPTURED_LICENSEID",
+      "activationcode": "REPLACE_WITH_CAPTURED_ACTIVATIONCODE",
+      "companyid": "REPLACE_WITH_CAPTURED_COMPANYID",
+      "referer": "https://servicewechat.com/REPLACE_WITH_APPID/0/page-frame.html",
+      "xweb_xhr": "1"
+    },
+    "cookie": "REPLACE_WITH_CAPTURED_DUEROS_COOKIE"
+  },
+  "appliance": {
+    "applianceId": "00000000000000000000xxxxxxxxxxxx_1277",
+    "friendlyName": "客厅新风",
+    "applianceTypes": [
+      "AIR_FRESHER"
+    ],
+    "additionalApplianceDetails": {
+      "did": "00000000000000000000xxxxxxxxxxxx",
+      "pid": "REPLACE_FROM_DISCOVERY_RESPONSE",
+      "sdid": "REPLACE_FROM_DISCOVERY_RESPONSE",
+      "spid": "REPLACE_FROM_DISCOVERY_RESPONSE",
+      "devname": "客厅新风",
+      "entirename": "客厅新风",
+      "version": "1",
+      "groupid": "REPLACE_FROM_DISCOVERY_RESPONSE",
+      "groupname": "客厅",
+      "aeskeyToken": "REPLACE_FROM_DISCOVERY_RESPONSE",
+      "range": "REPLACE_FROM_DISCOVERY_RESPONSE",
+      "applianceTypes": "AIR_FRESHER",
+      "controltype": "REPLACE_FROM_DISCOVERY_RESPONSE"
+    }
+  }
+}

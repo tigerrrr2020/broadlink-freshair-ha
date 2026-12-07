@@ -1,0 +1,23 @@
+# Private session & capture files (NEVER commit these!)
+*session*.json
+!examples/*.example.json
+captured*
+*.har
+*.flow
+*.mitm
+*.pem
+*.crt
+*.cer
+*.key
+secrets.yaml
+
+# Python / OS / Editor artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+._*
+*.log
+.idea/
+.vscode/

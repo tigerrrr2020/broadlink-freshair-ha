@@ -1,0 +1,14 @@
+# 1. 在 Home Assistant 的 configuration.yaml 中启用本集成
+broadlink_freshair: {}
+
+# 可选：如果会话文件不在默认的 /config/broadlink_freshair_session.json，可显式指定路径
+# broadlink_freshair:
+#   session_file: /config/broadlink_freshair_session.json
+
+# 2. （可选）推荐在 HomeKit Bridge UI 中使用「仅包含（Include）」白名单模式，
+#    添加以下 5 个实体即可在 Apple 家庭里获得清晰的中文开关与风速调节：
+#    - fan.ke_ting_xin_feng                （主风扇：开关 + 5 档风速，关机直开默认进「新风」模式）
+#    - switch.xin_feng_xin_feng_mo_shi     （新风-新风模式）
+#    - switch.xin_feng_zhi_neng_mo_shi     （新风-智能模式）
+#    - switch.xin_feng_shui_mian_mo_shi    （新风-睡眠模式）
+#    - switch.xin_feng_liang_feng_mo_shi   （新风-凉风模式）

@@ -1,0 +1,120 @@
+# 将以下内容按需追加到 Home Assistant 的 automations.yaml
+# 前置辅助元素（在 HA「设置 → 设备与服务 → 辅助元素」创建，实体 ID 对应即可）：
+#   1. 开关 (input_boolean): input_boolean.xin_feng_mei_ri_ding_shi_ji_hua  （新风每日定时计划）
+#   2. 时间 (input_datetime, 仅时间): input_datetime.xin_feng_ding_shi_kai_qi （新风定时开启，如 08:00）
+#   3. 时间 (input_datetime, 仅时间): input_datetime.xin_feng_ding_shi_guan_bi （新风定时关闭，如 22:30）
+#   4. 计时器 (timer, 勾选重启恢复): timer.xin_feng_dao_ji_shi_guan_bi         （新风倒计时关闭）
+
+- id: broadlink_freshair_offline_alert
+  alias: 客厅新风博联会话离线告警
+  description: 客厅新风（博联云）持续不可用满 15 分钟时推送提醒（大概率需刷新会话）。
+  triggers:
+    - trigger: state
+      entity_id:
+        - fan.ke_ting_xin_feng
+      to: unavailable
+      for:
+        minutes: 15
+  conditions: []
+  actions:
+    # 将下方替换为你的通知服务（如 notify.mobile_app_xxx 或自建 Bark rest_command.bark_push）
+    - action: persistent_notification.create
+      data:
+        title: "⚠️ 客厅新风已离线"
+        message: "客厅新风已持续不可用 15 分钟，可能是博联登录会话已过期，请重新抓包热更新 broadlink_freshair_session.json。"
+  mode: single
+
+- id: broadlink_freshair_daily_schedule
+  alias: 客厅新风每日定时开关
+  description: 开启「新风每日定时计划」后，每天按设定时间自动开关客厅新风（开机默认进入新风模式）。
+  triggers:
+    - id: turn_on
+      trigger: time
+      at: input_datetime.xin_feng_ding_shi_kai_qi
+    - id: turn_off
+      trigger: time
+      at: input_datetime.xin_feng_ding_shi_guan_bi
+  conditions:
+    - condition: state
+      entity_id: input_boolean.xin_feng_mei_ri_ding_shi_ji_hua
+      state: "on"
+    - condition: template
+      value_template: "{{ states('input_datetime.xin_feng_ding_shi_kai_qi') != states('input_datetime.xin_feng_ding_shi_guan_bi') }}"
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: turn_on
+            - condition: state
+              entity_id: fan.ke_ting_xin_feng
+              state: "off"
+          sequence:
+            - action: fan.turn_on
+              target:
+                entity_id: fan.ke_ting_xin_feng
+        - conditions:
+            - condition: trigger
+              id: turn_off
+            - condition: state
+              entity_id: fan.ke_ting_xin_feng
+              state: "on"
+          sequence:
+            - action: fan.turn_off
+              target:
+                entity_id: fan.ke_ting_xin_feng
+  mode: single
+
+- id: broadlink_freshair_countdown_off
+  alias: 客厅新风倒计时自动关闭
+  description: 启动倒计时时若新风未开则自动开启，倒计时结束自动关闭；提前手动关机则自动取消倒计时。
+  triggers:
+    - id: timer_started
+      trigger: event
+      event_type: timer.started
+      event_data:
+        entity_id: timer.xin_feng_dao_ji_shi_guan_bi
+    - id: timer_finished
+      trigger: event
+      event_type: timer.finished
+      event_data:
+        entity_id: timer.xin_feng_dao_ji_shi_guan_bi
+    - id: fan_manual_off
+      trigger: state
+      entity_id:
+        - fan.ke_ting_xin_feng
+      to: "off"
+  conditions: []
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: timer_started
+            - condition: state
+              entity_id: fan.ke_ting_xin_feng
+              state: "off"
+          sequence:
+            - action: fan.turn_on
+              target:
+                entity_id: fan.ke_ting_xin_feng
+        - conditions:
+            - condition: trigger
+              id: timer_finished
+            - condition: state
+              entity_id: fan.ke_ting_xin_feng
+              state: "on"
+          sequence:
+            - action: fan.turn_off
+              target:
+                entity_id: fan.ke_ting_xin_feng
+        - conditions:
+            - condition: trigger
+              id: fan_manual_off
+            - condition: state
+              entity_id: timer.xin_feng_dao_ji_shi_guan_bi
+              state: active
+          sequence:
+            - action: timer.cancel
+              target:
+                entity_id: timer.xin_feng_dao_ji_shi_guan_bi
+  mode: queued
+  max: 5
