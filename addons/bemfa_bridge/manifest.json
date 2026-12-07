@@ -1,0 +1,9 @@
+{
+  "domain": "bemfa_bridge",
+  "name": "Bemfa XiaoAi Bridge",
+  "version": "1.0.0",
+  "documentation": "https://github.com/tigerrrr2020/broadlink-freshair-ha/blob/main/docs/XIAOAI_BEMFA_GUIDE.md",
+  "requirements": [],
+  "codeowners": [],
+  "iot_class": "cloud_push"
+}

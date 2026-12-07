@@ -1,4 +1,4 @@
-# 1. 在 Home Assistant 的 configuration.yaml 中启用本集成
+# 1. 在 Home Assistant 的 configuration.yaml 中启用百朗新风主集成
 broadlink_freshair: {}
 
 # 可选：如果会话文件不在默认的 /config/broadlink_freshair_session.json，可显式指定路径
@@ -6,9 +6,39 @@ broadlink_freshair: {}
 #   session_file: /config/broadlink_freshair_session.json
 
 # 2. （可选）推荐在 HomeKit Bridge UI 中使用「仅包含（Include）」白名单模式，
-#    添加以下 5 个实体即可在 Apple 家庭里获得清晰的中文开关与风速调节：
+#    添加以下 5 个实体即可在 Apple 家庭里获得清晰的中文开关与 5 档风速调节：
 #    - fan.ke_ting_xin_feng                （主风扇：开关 + 5 档风速，关机直开默认进「新风」模式）
 #    - switch.xin_feng_xin_feng_mo_shi     （新风-新风模式）
 #    - switch.xin_feng_zhi_neng_mo_shi     （新风-智能模式）
 #    - switch.xin_feng_shui_mian_mo_shi    （新风-睡眠模式）
 #    - switch.xin_feng_liang_feng_mo_shi   （新风-凉风模式）
+
+# 3. （可选）通过巴法云 MQTT 接入小爱同学语音控制
+#    详细步骤见 docs/XIAOAI_BEMFA_GUIDE.md
+#    前提：
+#      a) 已将 addons/bemfa_bridge/ 复制到 /config/custom_components/bemfa_bridge/
+#      b) 已在 /config/secrets.yaml 中添加：bemfa_uid: "替换为你的32位巴法云私钥"
+#      c) 已在巴法云「MQTT 设备云」创建下方 5 个主题并设置中文昵称
+#    注意：巴法云 003 风扇协议上限为 4 档（on#1~on#4），默认映射为 低(20%)/中(60%)/中高(80%)/高(100%)
+#
+# bemfa_bridge:
+#   uid: !secret bemfa_uid
+#   host: mqtt.bemfa.com
+#   port: 9501
+#   publish_suffix: "/up"
+#   devices:
+#     - topic: freshair003
+#       entity_id: fan.ke_ting_xin_feng
+#       type: fan
+#     - topic: freshairstd006
+#       entity_id: switch.xin_feng_xin_feng_mo_shi
+#       type: switch
+#     - topic: freshairsmart006
+#       entity_id: switch.xin_feng_zhi_neng_mo_shi
+#       type: switch
+#     - topic: freshairsleep006
+#       entity_id: switch.xin_feng_shui_mian_mo_shi
+#       type: switch
+#     - topic: freshaircool006
+#       entity_id: switch.xin_feng_liang_feng_mo_shi
+#       type: switch

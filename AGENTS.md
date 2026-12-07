@@ -12,7 +12,7 @@
 2. **当前电脑系统**：你现在用的是 macOS 还是 Windows？（用于提供对应抓包与清理命令）
 3. **新风品牌与型号**：墙面新风面板是什么型号？（本仓库默认按 **百朗 Broan `EWP015 / Q-touch DC`** 适配；若是其他品牌/型号，稍后需核对风速与模式枚举）
 4. **控制目标**：
-   - 只需要接入 **Home Assistant**，还是同时接入 **Apple 家庭（HomeKit）**？
+   - 只需要接入 **Home Assistant**，还是同时接入 **Apple 家庭（HomeKit）** 和/或 **小爱同学（巴法云 MQTT 桥接）**？
    - 是否需要**每日定时开关 / 倒计时关闭 / 会话离线告警**？
    - 空调和地暖是否已走其他本地方案（如中弘/米家）？**默认只接新风，不要重复导入用户已用其他方案接好的空调和地暖！**
 
@@ -22,16 +22,18 @@
 
 ## 2. 本仓库文件说明
 
-- `custom_components/broadlink_freshair/`：零第三方依赖的 HA 自定义集成（已含异步锁、瞬断重试、点击即响应/失败回退机制、15 秒轮询、4 秒校对、异步读文件防阻塞）。
+- `custom_components/broadlink_freshair/`：零第三方依赖的 HA 主集成（已含异步锁、瞬断重试、点击即响应/失败回退机制、15 秒轮询、4 秒校对、异步读文件防阻塞）。
+- `addons/bemfa_bridge/`：可选的零第三方依赖纯异步 MQTT 3.1.1 小爱同学桥接集成（放在 `addons/` 以保持 HACS 单集成规范，使用时复制到 `/config/custom_components/bemfa_bridge/`）。
 - `examples/mitm_capture_helper.py`：专用 `mitmproxy` 过滤脚本，只解密 `*.ibroadlink.com`，自动提取并生成 `broadlink_freshair_session.json`。
 - `examples/broadlink_freshair_session.example.json`：会话文件结构示例。
-- `examples/configuration.example.yaml`：`configuration.yaml` 接入片段。
+- `examples/configuration.example.yaml`：`configuration.yaml` 接入片段（含 `broadlink_freshair` 与可选 `bemfa_bridge` 示例）。
 - `examples/automations.example.yaml`：离线告警 + 每日定时开关 + 单次倒计时关闭自动化模板。
 - `docs/CAPTURE_GUIDE.md`：抓包与强制安全清理 SOP。
+- `docs/XIAOAI_BEMFA_GUIDE.md`：巴法云 MQTT 接入小爱同学完整分步教程（含 4 档风速协议说明与映射调整方法）。
 
 ---
 
-## 3. 标准执行流程（6 步闭环）
+## 3. 标准执行流程（7 步闭环）
 
 ### Step 1：临时抓包提取会话（仅在用户电脑端执行）
 - 优先使用 `examples/mitm_capture_helper.py`，且**务必携带** `--ignore-hosts '^(?!.*ibroadlink\.com).+$'`，避免拦截微信聊天、苹果、谷歌等无关 HTTPS 流量。
@@ -75,6 +77,14 @@
 ### Step 6：按需配置定时开关、倒计时与离线告警
 - 按 `examples/automations.example.yaml` 顶部注释创建 4 个辅助元素（`input_boolean` + 2 个仅时间的 `input_datetime` + 勾选重启恢复的 `timer`）并导入 3 条自动化。
 - 提醒用户把离线告警里的通知动作替换成自己的推送渠道（如 HA App `notify.mobile_app_*`、Bark、企业微信或飞书）。
+
+### Step 7：（可选）接入小爱同学语音控制（巴法云 MQTT）
+如用户需要通过家里的小爱音箱 / 中控屏语音控制新风，严格按 `docs/XIAOAI_BEMFA_GUIDE.md` 执行：
+1. **切勿安装社区老版 `larry-wong/bemfa`**（在 HA 2024+ 存在 `StrEnum` 移除和 `paho-mqtt` 依赖冲突），直接使用本仓库零依赖的 `addons/bemfa_bridge/` 复制到 `/config/custom_components/bemfa_bridge/`。
+2. 指导用户在巴法云 **MQTT 设备云（`mqtt.bemfa.com:9501`）** 创建 5 个主题（`freshair003` + `freshairstd006` / `freshairsmart006` / `freshairsleep006` / `freshaircool006`）并设置**不含数字和标点**的中文昵称；如用户同一巴法账号已有其他 TCP 设备云（`8344`）设备，MQTT 通道与之完全隔离，切勿改动用户原有 TCP 主题。
+3. **隐私红线**：将用户 32 位巴法私钥写入 `/config/secrets.yaml`（`bemfa_uid`），在 `configuration.yaml` 用 `!secret bemfa_uid` 引用，**绝不**在对话、日志或 Git 提交中打印明文私钥。
+4. 重启 HA 后验证 `binary_sensor.ba_fa_xiao_ai_qiao_jie_zhuang_tai` 为 `on`、巴法云 5 个 MQTT 主题全部显示在线且日志 0 报错，并提醒用户在手机 **米家 App → 我的 → 其他平台设备 → 巴法 → 同步设备**。
+5. **提前向用户说明 4 档限制**：HA 与 Apple 家庭保留完整 5 档风速，但巴法云 `003` 风扇协议对接米家上限为 4 档（`on#1`~`on#4`），默认映射 `低(20%)/中(60%)/中高(80%)/高(100%)`；如用户更常用「中低」，帮其按需调整 `BEMFA_SPEED_TO_PCT` 与 `_pct_to_bemfa_speed`。
 
 ---
 
