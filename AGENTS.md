@@ -22,7 +22,7 @@
 
 ## 2. 本仓库文件说明
 
-- `custom_components/broadlink_freshair/`：零第三方依赖的 HA 自定义集成（已含异步锁、瞬断重试、乐观即时 UI、15 秒轮询、4 秒校对、异步读文件防阻塞）。
+- `custom_components/broadlink_freshair/`：零第三方依赖的 HA 自定义集成（已含异步锁、瞬断重试、点击即响应/失败回退机制、15 秒轮询、4 秒校对、异步读文件防阻塞）。
 - `examples/mitm_capture_helper.py`：专用 `mitmproxy` 过滤脚本，只解密 `*.ibroadlink.com`，自动提取并生成 `broadlink_freshair_session.json`。
 - `examples/broadlink_freshair_session.example.json`：会话文件结构示例。
 - `examples/configuration.example.yaml`：`configuration.yaml` 接入片段。
