@@ -14,7 +14,7 @@
 4. **控制目标**：
    - 只需要接入 **Home Assistant**，还是同时接入 **Apple 家庭（HomeKit）** 和/或 **小爱同学（巴法云 MQTT 桥接）**？
    - 是否需要**每日定时开关 / 倒计时关闭 / 会话离线告警**？
-   - 空调和地暖是否已走其他本地方案（如中弘/米家）？**默认只接新风，不要重复导入用户已用其他方案接好的空调和地暖！**
+   - 空调和地暖是否已走其他本地方案（如中弘/米家）？**默认只接新风（`include_heaters: false`）；如用户需要博联分房独立地暖，可显式开启 `include_heaters: true`，切勿未经确认重复导入用户已接好的设备！**
 
 > 如果用户使用的是**纯网页对话式 AI（你无法直接执行命令）**，请采用「**一次只给 1 步、附带完整可复制命令、等用户贴回结果再走下一步**」的节奏，避免一次性甩出一大段术语吓跑非技术用户。
 
@@ -22,7 +22,7 @@
 
 ## 2. 本仓库文件说明
 
-- `custom_components/broadlink_freshair/`：零第三方依赖的 HA 主集成（已含异步锁、瞬断重试、点击即响应/失败回退机制、15 秒轮询、4 秒校对、异步读文件防阻塞）。
+- `custom_components/broadlink_freshair/`：零第三方依赖的 HA 主集成（支持百朗新风与可选分房独立地暖 `climate.py`；已含共用异步锁、瞬断重试、点击即响应/失败回退机制、新风 15 秒轮询 / 地暖单请求 30 秒轮询、4 秒校对、异步读文件防阻塞）。
 - `addons/bemfa_bridge/`：可选的零第三方依赖纯异步 MQTT 3.1.1 小爱同学桥接集成（放在 `addons/` 以保持 HACS 单集成规范，使用时复制到 `/config/custom_components/bemfa_bridge/`）。
 - `examples/mitm_capture_helper.py`：专用 `mitmproxy` 过滤脚本，只解密 `*.ibroadlink.com`，自动提取并生成 `broadlink_freshair_session.json`。
 - `examples/broadlink_freshair_session.example.json`：会话文件结构示例。
@@ -54,6 +54,9 @@
 3. 在 HA 的 `/config/configuration.yaml` 中添加：
    ```yaml
    broadlink_freshair: {}
+   # 若用户同时需要博联分房独立地暖，改为：
+   # broadlink_freshair:
+   #   include_heaters: true
    ```
 4. 做一次配置语法检查（`check_config`），然后重启 Home Assistant。
 
@@ -63,6 +66,7 @@
 - 4 个模式开关：`switch.xin_feng_{xin_feng,zhi_neng,shui_mian,liang_feng}_mo_shi`
 - 模式选择器：`select.ke_ting_xin_feng_mo_shi`
 - 5 个传感器：PM2.5、室内温度、室外进风温度、室内湿度、故障状态（注意：新风**关机**时硬件停测，PM2.5 为 `unknown` 属正常现象！）
+- （如启用了 `include_heaters: true`）各房间地暖实体：`climate.*`（检查实时室温、目标温度与 `available` 状态是否正常）
 
 ### Step 5：接入 Apple 家庭（HomeKit）的正确姿势
 - **严禁直接篡改运行中的 HA `.storage/*` 文件**，请通过 HA UI（`设置 → 设备与服务 → HomeKit Bridge → 配置`）或 HA WebSocket API 操作。
@@ -95,4 +99,4 @@
 3. **不要把 `preset_modes` 直接挂回 `FanEntity` 给 HomeKit 桥接**：HA HomeKit 桥会把 `FanEntity.preset_modes` 暴露成无 `ConfiguredName` 的子服务开关，iOS Apple 家庭会忽略子服务名并把 5 个按钮全都显示成「客厅新风」，且关机时预设开关仍亮着。保持 `FanEntity` 无 `preset_modes` + 4 个独立命名 `SwitchEntity` 是最优解。
 4. **必须保留 `asyncio.Lock` 串行队列 + `switch.py` 幂等判断**：HomeKit 批量关闭房间/组合磁贴会在同一毫秒并发下发多个 `turn_off`，不加锁和幂等检查会把博联工程网关打崩并报 `TargetConnectivityUnstableError`。
 5. **保持异步读文件与 `@callback` 线程安全**：`api.py` 通过 `executor` 读 `broadlink_freshair_session.json`；`coordinator.py` 的 `async_call_later` 回调必须带 `@callback` 装饰器，否则 HA 会报事件循环阻塞或跨线程 `RuntimeError`。
-6. **逻辑扩展（空调与地暖）**：如果用户确实没有装中弘、想把同一博联接口下的空调（`AIR_CONDITION`）或分房独立地暖（`HEATER`）也接进 HA，可先跑一次 `DiscoverAppliancesRequest` 查看各设备 `connectivity` 是否为 `REACHABLE`（部分房间面板可能离线），再按本仓库同一套 `BroadLinkFreshAirClient` 架构扩展 `climate.py`。
+6. **分房地暖与后续空调扩展**：分房独立地暖（`HEATER`）已内置在 `climate.py` 中，通过 `include_heaters: true` 一键开启（`BroadLinkHeatersCoordinator` 单次 `DiscoverAppliancesRequest` 30 秒轮询全屋地暖，并与新风共用同一个 `asyncio.Lock`）。如果用户未来还想扩展同一网关下的空调（`AIR_CONDITION`），请先确认各房间面板 `connectivity` 是否为 `REACHABLE` 再按同一套架构扩展。

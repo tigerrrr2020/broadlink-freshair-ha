@@ -1,17 +1,20 @@
 # 1. 在 Home Assistant 的 configuration.yaml 中启用百朗新风主集成
 broadlink_freshair: {}
 
-# 可选：如果会话文件不在默认的 /config/broadlink_freshair_session.json，可显式指定路径
+# 可选：启用博联分房独立地暖（自动发现同一网关下所有 HEATER 温控器，生成 climate.* 实体）
+# 如会话文件不在默认路径，也可显式指定 session_file
 # broadlink_freshair:
+#   include_heaters: true
 #   session_file: /config/broadlink_freshair_session.json
 
 # 2. （可选）推荐在 HomeKit Bridge UI 中使用「仅包含（Include）」白名单模式，
-#    添加以下 5 个实体即可在 Apple 家庭里获得清晰的中文开关与 5 档风速调节：
+#    添加以下 5 个新风实体即可在 Apple 家庭里获得清晰的中文开关与 5 档风速调节：
 #    - fan.ke_ting_xin_feng                （主风扇：开关 + 5 档风速，关机直开默认进「新风」模式）
 #    - switch.xin_feng_xin_feng_mo_shi     （新风-新风模式）
 #    - switch.xin_feng_zhi_neng_mo_shi     （新风-智能模式）
 #    - switch.xin_feng_shui_mian_mo_shi    （新风-睡眠模式）
 #    - switch.xin_feng_liang_feng_mo_shi   （新风-凉风模式）
+#    若启用了 include_heaters: true，还可按需追加各房间地暖实体（例如 climate.ke_ting_di_nuan 等）。
 
 # 3. （可选）通过巴法云 MQTT 接入小爱同学语音控制
 #    详细步骤见 docs/XIAOAI_BEMFA_GUIDE.md

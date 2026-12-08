@@ -1,7 +1,7 @@
 {
   "domain": "broadlink_freshair",
   "name": "BroadLink Fresh Air (Broan)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "documentation": "https://github.com/tigerrrr2020/broadlink-freshair-ha",
   "issue_tracker": "https://github.com/tigerrrr2020/broadlink-freshair-ha/issues",
   "requirements": [],

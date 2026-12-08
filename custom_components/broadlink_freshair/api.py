@@ -69,19 +69,27 @@ class BroadLinkFreshAirClient:
         cfg = self._load_config()
         return cfg["appliance"].get("friendlyName") or "客厅新风"
 
-    async def _post(self, namespace: str, name: str, extra_payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def _post(
+        self,
+        namespace: str,
+        name: str,
+        extra_payload: dict[str, Any] | None = None,
+        appliance: dict[str, Any] | None = None,
+        include_appliance: bool = True,
+    ) -> dict[str, Any]:
         cfg = await self._async_load_config()
         sess = cfg["session"]
-        app = cfg["appliance"]
 
         payload: dict[str, Any] = {
             "cookie": sess["cookie"],
-            "appliance": {
+        }
+        if include_appliance:
+            app = appliance if appliance is not None else cfg["appliance"]
+            payload["appliance"] = {
                 "additionalApplianceDetails": app["additionalApplianceDetails"],
                 "applianceId": app["applianceId"],
-            },
-            "applianceId": app["applianceId"],
-        }
+            }
+            payload["applianceId"] = app["applianceId"]
         if extra_payload:
             payload.update(extra_payload)
 
@@ -216,3 +224,123 @@ class BroadLinkFreshAirClient:
             {"fanSpeed": {"value": int(speed_code)}},
         )
         return self.parse_attributes(data)
+
+    @staticmethod
+    def _parse_temp_bounds(legal_value: Any) -> tuple[int, int]:
+        """Parse DuerOS legalValue like '[16,35]' into (min_temp, max_temp)."""
+        if isinstance(legal_value, str):
+            cleaned = legal_value.strip().strip("[]()")
+            parts = [p.strip() for p in cleaned.split(",")]
+            if len(parts) == 2:
+                try:
+                    return int(float(parts[0])), int(float(parts[1]))
+                except ValueError:
+                    pass
+        return 16, 35
+
+    @staticmethod
+    def parse_heater_attributes(data: dict[str, Any]) -> dict[str, Any]:
+        """Parse DuerOS attributes list for a HEATER appliance."""
+        attrs_list = data.get("payload", {}).get("attributes") or []
+        raw: dict[str, Any] = {}
+        for item in attrs_list:
+            name = item.get("name")
+            if name is not None:
+                raw[name] = item.get("value")
+
+        turn_on = raw.get("turnOnState")
+        conn = raw.get("connectivity")
+        return {
+            "is_on": str(turn_on).upper() == "ON" if turn_on is not None else None,
+            "temperature": float(raw["temperature"]) if raw.get("temperature") is not None else None,
+            "target_temperature": (
+                float(raw["targetTemperature"]) if raw.get("targetTemperature") is not None else None
+            ),
+            "reachable": str(conn).upper() == "REACHABLE" if conn is not None else None,
+            "raw": raw,
+        }
+
+    async def async_discover_heaters(self) -> dict[str, dict[str, Any]]:
+        """Discover all named BroadLink HEATER (floor heating) appliances and their live states."""
+        data = await self._post(
+            "DuerOS.ConnectedHome.Discovery",
+            "DiscoverAppliancesRequest",
+            include_appliance=False,
+        )
+        discovered = data.get("payload", {}).get("discoveredAppliances") or []
+        heaters: dict[str, dict[str, Any]] = {}
+        for app in discovered:
+            types = app.get("applianceTypes") or []
+            name = str(app.get("friendlyName") or "").strip()
+            aid = str(app.get("applianceId") or "").strip()
+            if "HEATER" not in types or not name or not aid:
+                continue
+
+            raw: dict[str, Any] = {}
+            min_temp, max_temp = 16, 35
+            for item in app.get("attributes") or []:
+                aname = item.get("name")
+                if aname is not None:
+                    raw[aname] = item.get("value")
+                    if aname == "targetTemperature" and item.get("legalValue"):
+                        min_temp, max_temp = self._parse_temp_bounds(item.get("legalValue"))
+
+            turn_on = raw.get("turnOnState")
+            conn = raw.get("connectivity")
+            reachable = bool(app.get("isReachable", True))
+            if conn is not None:
+                reachable = reachable and (str(conn).upper() == "REACHABLE")
+
+            heaters[aid] = {
+                "appliance_id": aid,
+                "name": name,
+                "appliance": {
+                    "applianceId": aid,
+                    "additionalApplianceDetails": app.get("additionalApplianceDetails") or {},
+                },
+                "reachable": reachable,
+                "is_on": str(turn_on).upper() == "ON" if turn_on is not None else False,
+                "temperature": float(raw["temperature"]) if raw.get("temperature") is not None else None,
+                "target_temperature": (
+                    float(raw["targetTemperature"]) if raw.get("targetTemperature") is not None else None
+                ),
+                "min_temp": min_temp,
+                "max_temp": max_temp,
+                "raw": raw,
+            }
+        return heaters
+
+    async def async_query_heater_state(self, appliance: dict[str, Any]) -> dict[str, Any]:
+        data = await self._post(
+            "DuerOS.ConnectedHome.Query",
+            "ReportStateRequest",
+            appliance=appliance,
+        )
+        return self.parse_heater_attributes(data)
+
+    async def async_heater_turn_on(self, appliance: dict[str, Any]) -> dict[str, Any]:
+        data = await self._post(
+            "DuerOS.ConnectedHome.Control",
+            "TurnOnRequest",
+            appliance=appliance,
+        )
+        return self.parse_heater_attributes(data)
+
+    async def async_heater_turn_off(self, appliance: dict[str, Any]) -> dict[str, Any]:
+        data = await self._post(
+            "DuerOS.ConnectedHome.Control",
+            "TurnOffRequest",
+            appliance=appliance,
+        )
+        return self.parse_heater_attributes(data)
+
+    async def async_heater_set_temperature(
+        self, appliance: dict[str, Any], temperature: int
+    ) -> dict[str, Any]:
+        data = await self._post(
+            "DuerOS.ConnectedHome.Control",
+            "SetTemperatureRequest",
+            {"targetTemperature": {"value": int(temperature), "scale": "CELSIUS"}},
+            appliance=appliance,
+        )
+        return self.parse_heater_attributes(data)

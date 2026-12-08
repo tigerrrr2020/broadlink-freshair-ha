@@ -1,6 +1,6 @@
 # BroadLink Fresh Air for Home Assistant (`broadlink_freshair`)
 
-> 零硬件成本（¥0）逆向精装房开发商预装的**博联（BroadLink）地产工程版全屋智能**，将**百朗新风（Broan `EWP015 / Q-touch DC`）**接入 **Home Assistant**、**Apple 家庭（HomeKit / Siri）**与 **小爱同学（巴法云 MQTT 桥接）**，支持 HA/Apple 家庭完整 5 档风速、小爱 4 档语音调速、4 种模式、实时空气传感、每日定时开关、单次倒计时关闭与毫秒级界面即时响应。
+> 零硬件成本（¥0）逆向精装房开发商预装的**博联（BroadLink）地产工程版全屋智能**，将**百朗新风（Broan `EWP015 / Q-touch DC`）**与可选的**全屋分房独立地暖（`HEATER`）**接入 **Home Assistant**、**Apple 家庭（HomeKit / Siri）**与 **小爱同学（巴法云 MQTT 桥接）**，支持 HA/Apple 家庭完整 5 档风速、小爱 4 档语音调速、4 种模式、分房 `16–35°C` 独立地暖控温、实时空气传感、每日定时开关、单次倒计时关闭与毫秒级界面即时响应。
 
 ---
 
@@ -16,8 +16,9 @@
 - 既然开发商预装的博联微信小程序本来就能控新风，干脆直接**逆向博联云端 `houseproxy`（DuerOS ConnectedHome）接口**，0 元把新风接入 Home Assistant，再桥接到 Apple 家庭。
 
 **适用范围与扩展性：**
-- **目前只接入了新风**，完全不碰你原有的中弘空调/地暖，零冲突；
-- **逻辑上同一套接口里空调和分房独立地暖都可以接入**（实测发现博联接口里挂着全屋各房间的 `AIR_CONDITION` 空调与 `HEATER` 分房独立地暖），如果家里没买中弘模块，完全可以基于本项目或文末开源先例把空调/地暖一并接进去。
+- **默认只接入新风**（`include_heaters: false`），完全不碰你原有的中弘空调/地暖，零冲突；
+- **内置可选「分房独立地暖」支持（`include_heaters: true`）**：不少中弘地暖模块只暴露一个全屋总开关/中枢，而博联地产网关下天然挂着**每个房间独立的 `HEATER` 地暖温控器**。开启 `include_heaters: true` 后，本集成会自动发现并生成各房间的标准 HA `climate` 实体（独立开关、实时室温、`16–35°C` 调温，可直连 Apple 家庭）；
+- 如你家里未装中弘模块、还想把空调（`AIR_CONDITION`）一并接入，也可按同一套 `BroadLinkFreshAirClient` 架构继续扩展或参考文末开源先例。
 
 ---
 
@@ -30,6 +31,7 @@
   - **小爱同学语音控制（开箱即用，零依赖）**：内置纯异步 MQTT 3.1.1 桥接插件 `addons/bemfa_bridge/`，通过**巴法云 MQTT 设备云（`mqtt.bemfa.com:9501`）**直接对接小爱同学，支持语音开关、**1~4 档调速**与 **4 种模式切换**，并自动双向同步状态（详见 [docs/XIAOAI_BEMFA_GUIDE.md](./docs/XIAOAI_BEMFA_GUIDE.md)）。
     - **关于 4 档风速的特别说明**：百朗新风本体在 **HA 与 Apple 家庭中均为完整 5 档**（`20% 低 / 40% 中低 / 60% 中 / 80% 中高 / 100% 高`）；但**巴法云 `003` 风扇对接米家/小爱的协议上限为 4 档**（仅支持 `on#1` ~ `on#4`，喊“五档”不会下发 `on#5`）。默认映射为 `1档=低(20%) / 2档=中(60%) / 3档=中高(80%) / 4档=高(100%)`（跳过 40% 中低），如需改为 `低/中低/中/高` 可在代码中改 4 行配置自行调整。
   - 配套 `select` 模式实体（便于自定义前端卡片渲染模式胶囊）与 **5 个传感器**：`PM2.5`、`室内温度`、`室外进风温度`、`室内湿度`、`故障状态`。
+  - **可选分房独立地暖温控（`include_heaters: true`）**：复用同一份会话文件与串行队列锁，单次 `DiscoverAppliancesRequest` 30 秒同步全屋所有在线 `HEATER` 地暖（例如客厅/主卧/次卧/书房），生成标准 HA `climate.*` 温控实体（`OFF / HEAT`、实时室温、`16–35°C` 步进 `1°C`、加热/恒温状态判断、乐观即时反馈 + 失败回滚），可直接桥接进 Apple 家庭。
 - **体验与稳定性优化（零依赖纯 Python）**：
   - **点击秒响应（无卡顿 UI）**：针对博联云端回包慢（0.3s–4.8s 波动）的痛点，点击开关/切模式/调档时**界面先在 ~30ms 内立刻切换**，后台再异步发指令给云端确认；如果云端执行失败再自动弹回原状态，二段切模式也无闪烁。
   - **15 秒高频轮询 + 4 秒动作后校对 + 防覆写保护**：墙面物理面板操作十几秒即可同步到手机；开机后 4 秒自动补查硬件状态与 PM2.5。
@@ -82,7 +84,7 @@
 - 我当前电脑系统：macOS / Windows（改成你的系统）
 - 我的 Home Assistant 运行在：群晖 NAS / 软路由 / 小主机，局域网地址是 http://192.168.x.x:8123
 - 我往 HA 传文件的方式：SMB 共享 / SSH / 网页 File Editor（改成你的方式）
-- 我家里空调和地暖：【已经用中弘接了，这次只接新风 / 还没接，以后再说】
+- 我家里空调和地暖：【只需要接新风 / 还要一起开启分房独立地暖（include_heaters: true）】
 
 请你严格按照 AGENTS.md 的步骤带我操作：
 1. 先帮我准备好只拦截 ibroadlink.com 的临时 mitmproxy 抓包命令，等我打开电脑微信「全屋智控」小程序后自动生成 broadlink_freshair_session.json；
@@ -132,11 +134,16 @@ https://github.com/tigerrrr2020/broadlink-freshair-ha
    - 将你的 `broadlink_freshair_session.json` 放入 `/config/broadlink_freshair_session.json`。
    - 在 `/config/configuration.yaml` 中加入：
      ```yaml
+     # 默认仅接入新风
      broadlink_freshair: {}
+
+     # 如需同时自动发现并接入博联分房独立地暖（climate 实体），改为：
+     # broadlink_freshair:
+     #   include_heaters: true
      ```
    - 重启 Home Assistant。
 4. **接入 Apple 家庭（HomeKit）与定时**：
-   - 在 HA 的 `HomeKit Bridge`（建议使用白名单 `Include` 模式）勾选 `fan.ke_ting_xin_feng` 及 4 个 `switch.xin_feng_*_mo_shi` 开关。
+   - 在 HA 的 `HomeKit Bridge`（建议使用白名单 `Include` 模式）勾选 `fan.ke_ting_xin_feng` 及 4 个 `switch.xin_feng_*_mo_shi` 开关；若启用了 `include_heaters: true`，也可以一并勾选生成的各房间 `climate.*_di_nuan` 地暖温控器。
    - **Apple 家庭使用建议**：让主风扇和 4 个模式开关保持独立磁贴，不要合并成一个磁贴（避免点开组合磁贴时同时开启全部 4 种模式）。
    - 定时开/关、倒计时关闭与离线告警模板见 [examples/automations.example.yaml](./examples/automations.example.yaml)。
 5. **（可选）接入小爱同学语音控制**：
@@ -155,6 +162,8 @@ https://github.com/tigerrrr2020/broadlink-freshair-ha
 7. **小爱同学风速为何只有 4 档 & 为何不用老版 HACS `bemfa` 插件**：
    - 巴法云 `003` 风扇对接米家的官方协议上限为 4 档（`on#1` ~ `on#4`），不是集成漏配；HA 和 Apple 家庭依然保留完整 5 档，小爱默认映射为 `低(20%) / 中(60%) / 中高(80%) / 高(100%)`（可按文档自行调整为 `低/中低/中/高`）。
    - 社区老版 `larry-wong/bemfa` 在 HA 2024+ 因 `StrEnum` 移除和 `paho-mqtt` 依赖冲突容易报错；本仓库 `addons/bemfa_bridge/` 为零依赖纯异步 MQTT 3.1.1 客户端，并通过 `{topic}/up` 上报状态彻底避免指令回环。
+8. **分房地暖轮询与限流设计**：
+   - 相比逐个房间发 N 次 `ReportStateRequest`，`BroadLinkHeatersCoordinator` 利用 `DiscoverAppliancesRequest` 一次拉回全屋所有 `HEATER` 的开关、室温、设定温度与在线状态（每 30 秒 1 次请求），并与新风共用同一个 `asyncio.Lock` 串行队列，避免多房间并发控制把工程网关打崩；温度上下限自动解析云端 `legalValue`（常见 `[16,35]`）。
 
 ---
 

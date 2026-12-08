@@ -4,6 +4,9 @@ DOMAIN = "broadlink_freshair"
 PLATFORMS = ["fan", "select", "switch", "sensor"]
 SESSION_FILENAME = "broadlink_freshair_session.json"
 DEFAULT_SCAN_INTERVAL = 15  # seconds (query RTT ~140ms; fast sync for wall-panel changes)
+HEATER_SCAN_INTERVAL = 30   # seconds (single DiscoverAppliancesRequest covers all rooms)
+HEATER_MIN_TEMP = 16
+HEATER_MAX_TEMP = 35
 
 # Verified on physical Broan Q-touch DC wall panel + BroadLink houseproxy:
 # DuerOS keeps 2=低, 3=中, 4=高 for 3-speed compatibility and appends 7=中低, 8=中高!
